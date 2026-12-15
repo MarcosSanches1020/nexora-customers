@@ -26,7 +26,7 @@ class CustomerTableSchemaTests {
     }
 
     @Test
-    void hasExactlyTheTwelveColumnsWithTypesAndNullability() {
+    void hasExactlyTheFourteenColumnsWithTypesAndNullability() {
         assertThat(catalog.columnsOf("customer")).containsExactly(
                 new Column("id", "uuid", null, false),
                 new Column("document_hash", "bytea", null, false),
@@ -39,7 +39,19 @@ class CustomerTableSchemaTests {
                 new Column("status", "character varying", 20, false),
                 new Column("created_at", "timestamp with time zone", null, false),
                 new Column("updated_at", "timestamp with time zone", null, false),
-                new Column("keycloak_subject", "uuid", null, true));
+                new Column("keycloak_subject", "uuid", null, true),
+                new Column("monthly_income_cents", "bigint", null, false),
+                new Column("monthly_income_currency", "character", 3, false));
+    }
+
+    @Test
+    void monthlyIncomeCentsHasNoDefault() {
+        assertThat(catalog.columnDefault("customer", "monthly_income_cents")).isNull();
+    }
+
+    @Test
+    void monthlyIncomeCurrencyDefaultsToBrl() {
+        assertThat(catalog.columnDefault("customer", "monthly_income_currency")).isEqualTo("'BRL'::bpchar");
     }
 
     @Test
