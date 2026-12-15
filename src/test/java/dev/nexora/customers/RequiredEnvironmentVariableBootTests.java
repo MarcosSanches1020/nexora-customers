@@ -3,10 +3,14 @@ package dev.nexora.customers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import org.junit.jupiter.api.Test;
+import java.util.List;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.FieldSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -20,65 +24,56 @@ import dev.nexora.customers.infrastructure.config.BlankEnvironmentVariableExcept
 @ExtendWith(OutputCaptureExtension.class)
 class RequiredEnvironmentVariableBootTests {
 
-    /** Sem isto o Boot carregaria tambem o config/application.properties de teste, que preenche as duas variaveis. */
+    /** Sem isto o Boot carregaria tambem o config/application.properties de teste, que preenche as variaveis. */
     private static final String PRODUCTION_CONFIG_ONLY = "classpath:/application.properties";
 
-    private static final String DB_USER = "CUSTOMERS_DB_USER";
-    private static final String DB_PASSWORD = "CUSTOMERS_DB_PASSWORD";
     private static final String ANY_VALUE = "valor-qualquer";
 
-    @Test
-    void refusesToStartWithoutDatabaseUser(CapturedOutput output) {
-        MockEnvironment environment = productionEnvironment().withProperty(DB_PASSWORD, ANY_VALUE);
+    private static final List<String> REQUIRED_VARIABLES = List.of(
+            "CUSTOMERS_DB_USER",
+            "CUSTOMERS_DB_PASSWORD",
+            "CUSTOMERS_CPF_ENCRYPTION_KEY",
+            "CUSTOMERS_CPF_HASH_PEPPER");
+
+    private static final List<String> BLANK_VALUES = List.of("", "   ", "\t");
+
+    @ParameterizedTest
+    @FieldSource("REQUIRED_VARIABLES")
+    void refusesToStartWhenARequiredVariableIsMissing(String missing, CapturedOutput output) {
+        MockEnvironment environment = productionEnvironmentWithAllRequiredExcept(missing);
 
         assertThatThrownBy(() -> start(environment))
                 .isInstanceOf(MissingRequiredPropertiesException.class);
 
-        assertThat(output).contains("defina " + DB_USER + " no .env.local");
-    }
-
-    @Test
-    void refusesToStartWithoutDatabasePassword(CapturedOutput output) {
-        MockEnvironment environment = productionEnvironment().withProperty(DB_USER, ANY_VALUE);
-
-        assertThatThrownBy(() -> start(environment))
-                .isInstanceOf(MissingRequiredPropertiesException.class);
-
-        assertThat(output).contains("defina " + DB_PASSWORD + " no .env.local");
+        assertThat(output).contains("defina " + missing + " no .env.local");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "   ", "\t"})
-    void refusesToStartWithBlankDatabaseUser(String blank, CapturedOutput output) {
-        MockEnvironment environment = productionEnvironment()
-                .withProperty(DB_USER, blank)
-                .withProperty(DB_PASSWORD, ANY_VALUE);
+    @MethodSource("everyRequiredVariableWithEveryBlankValue")
+    void refusesToStartWhenARequiredVariableIsBlank(String variable, String blank, CapturedOutput output) {
+        MockEnvironment environment = productionEnvironmentWithAllRequiredExcept(variable)
+                .withProperty(variable, blank);
 
         assertThatThrownBy(() -> start(environment))
                 .isInstanceOf(BlankEnvironmentVariableException.class);
 
         assertThat(output)
-                .contains("Variavel de ambiente obrigatoria vazia: " + DB_USER)
-                .contains("preencha " + DB_USER + " no .env.local");
+                .contains("Variavel de ambiente obrigatoria vazia: " + variable)
+                .contains("preencha " + variable + " no .env.local");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", "   ", "\t"})
-    void refusesToStartWithBlankDatabasePassword(String blank, CapturedOutput output) {
-        MockEnvironment environment = productionEnvironment()
-                .withProperty(DB_USER, ANY_VALUE)
-                .withProperty(DB_PASSWORD, blank);
-
-        assertThatThrownBy(() -> start(environment))
-                .isInstanceOf(BlankEnvironmentVariableException.class);
-
-        assertThat(output)
-                .contains("Variavel de ambiente obrigatoria vazia: " + DB_PASSWORD)
-                .contains("preencha " + DB_PASSWORD + " no .env.local");
+    static Stream<Arguments> everyRequiredVariableWithEveryBlankValue() {
+        return REQUIRED_VARIABLES.stream()
+                .flatMap(variable -> BLANK_VALUES.stream().map(blank -> Arguments.of(variable, blank)));
     }
 
-    private static MockEnvironment productionEnvironment() {
-        return new MockEnvironment().withProperty("spring.config.location", PRODUCTION_CONFIG_ONLY);
+    private static MockEnvironment productionEnvironmentWithAllRequiredExcept(String excluded) {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("spring.config.location", PRODUCTION_CONFIG_ONLY);
+        REQUIRED_VARIABLES.stream()
+                .filter(variable -> !variable.equals(excluded))
+                .forEach(variable -> environment.setProperty(variable, ANY_VALUE));
+        return environment;
     }
 
     private static void start(MockEnvironment environment) {
