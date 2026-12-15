@@ -14,6 +14,8 @@ public class RequiredEnvironmentVariables
     private static final String[] REQUIRED_VARIABLES = {
             "CUSTOMERS_DB_USER",
             "CUSTOMERS_DB_PASSWORD",
+            CpfProtectionConfiguration.ENCRYPTION_KEY,
+            CpfProtectionConfiguration.HASH_PEPPER,
     };
 
     @Override
