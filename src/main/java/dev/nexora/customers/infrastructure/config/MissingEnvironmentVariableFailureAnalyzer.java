@@ -4,13 +4,6 @@ import org.springframework.boot.diagnostics.AbstractFailureAnalyzer;
 import org.springframework.boot.diagnostics.FailureAnalysis;
 import org.springframework.core.env.MissingRequiredPropertiesException;
 
-/**
- * Traduz a falha de {@link RequiredEnvironmentVariables} no relatorio "APPLICATION FAILED TO
- * START" do Spring Boot, dizendo o que fazer em vez de so o que faltou.
- *
- * <p>Toda propriedade obrigatoria do customers e variavel de ambiente carregada do
- * {@code .env.local}; por isso a acao aponta para esse arquivo.
- */
 public class MissingEnvironmentVariableFailureAnalyzer
         extends AbstractFailureAnalyzer<MissingRequiredPropertiesException> {
 

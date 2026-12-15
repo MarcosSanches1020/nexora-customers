@@ -12,11 +12,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import dev.nexora.customers.SchemaCatalog.Column;
 import dev.nexora.customers.SchemaCatalog.ForeignKey;
 
-/**
- * Forma da tabela {@code customer_contact_history} criada pela V2 (card da V2;
- * ARQUITETURA.md, "customer_contact_history"; DECISOES.md,
- * "customer_contact_history.changed_by").
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class CustomerContactHistoryTableSchemaTests {
@@ -33,7 +28,6 @@ class CustomerContactHistoryTableSchemaTests {
         catalog = new SchemaCatalog(jdbc);
     }
 
-    /** {@code source_ip} é INET e não TEXT: o banco recusa endereço inválido. */
     @Test
     void hasExactlyTheEightColumnsWithTypesAndNullability() {
         assertThat(catalog.columnsOf(TABLE)).containsExactly(
@@ -52,20 +46,13 @@ class CustomerContactHistoryTableSchemaTests {
         assertThat(catalog.primaryKeyOf(TABLE)).containsExactly("id");
     }
 
-    /**
-     * {@code changed_by} é o {@code sub} do Keycloak de quem fez a troca - pode ser um
-     * gerente, não o próprio cliente. Por isso não aponta para {@code customer}.
-     */
+    /** {@code changed_by} é o {@code sub} de quem trocou (pode ser gerente), por isso não aponta para {@code customer}. */
     @Test
     void customerIdIsTheOnlyForeignKeyAndChangedByHasNone() {
         assertThat(catalog.foreignKeysOf(TABLE)).containsExactly(
                 new ForeignKey("customer_contact_history_customer_id_fkey", "customer_id", "customer", "id"));
     }
 
-    /**
-     * O Postgres não indexa FK sozinho: sem este índice, toda busca por cliente e todo
-     * DELETE/UPDATE em {@code customer} varreria a tabela inteira.
-     */
     @Test
     void customerIdHasAFullIndexForLookupsByCustomer() {
         assertThat(catalog.indexDefinition("customer_contact_history_customer_id_idx")).singleElement()

@@ -8,13 +8,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * Primeiro teste do servico: a aplicacao sobe, conecta num Postgres de verdade
- * (Testcontainers, nunca H2) e o Flyway roda.
- *
- * <p>Prova de que o Flyway rodou: a tabela {@code flyway_schema_history} existe.
- * Ela so nasce quando o Flyway efetivamente migra o banco.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class ApplicationBootstrapTests {

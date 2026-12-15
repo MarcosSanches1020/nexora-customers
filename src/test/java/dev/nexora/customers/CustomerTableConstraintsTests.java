@@ -25,17 +25,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Restrições da tabela {@code customer} (V1), exercitadas com INSERT de verdade no Postgres.
- *
- * <p>Toda falha é conferida pelo <b>tipo</b>: SQLState do Postgres e nome da constraint ou
- * coluna. "Deu erro" não basta - um INSERT pode falhar por outro motivo (coluna digitada
- * errado, tipo incompatível) e o teste passaria verde pelo motivo errado. E cada caso que
- * deve falhar tem um irmão que deve passar: prova que a falha vem da regra, não do INSERT.
- *
- * <p>{@code document_hash}/{@code document_encrypted} recebem bytes arbitrários; o HMAC e o
- * AES-GCM são outro card. Cada teste roda numa transação que sofre rollback no fim.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @Transactional
@@ -43,8 +32,6 @@ class CustomerTableConstraintsTests {
 
     @Autowired
     private JdbcTemplate jdbc;
-
-    // ---------------------------------------------------------------- status (CHECK)
 
     @ParameterizedTest
     @ValueSource(strings = {"PENDING_KYC", "APPROVED", "REJECTED", "SUSPENDED", "CLOSED"})
@@ -58,8 +45,6 @@ class CustomerTableConstraintsTests {
         assertViolation(() -> validCustomer().with("status", status).insert(jdbc),
                 DataIntegrityViolationException.class, CHECK_VIOLATION, "customer_status_check");
     }
-
-    // ---------------------------------------------------------------- document_last_five
 
     @Test
     void storesAndReturnsTheFiveLastDigits() {
@@ -78,11 +63,7 @@ class CustomerTableConstraintsTests {
                 .doesNotThrowAnyException();
     }
 
-    /**
-     * CHAR(5) só limita o tamanho: sem CHECK, letras passariam e {@code '789'} viraria
-     * {@code '789  '} (completado com espaços). A máscara {@code ***.***.789-00} exige
-     * exatamente cinco dígitos.
-     */
+    /** CHAR(5) só limita o tamanho: sem CHECK, letras passariam e {@code '789'} viraria {@code '789  '}. */
     @ParameterizedTest
     @ValueSource(strings = {"ab   ", "789"})
     void rejectsLastFiveThatIsNotFiveDigits(String lastFive) {
@@ -96,8 +77,6 @@ class CustomerTableConstraintsTests {
         assertViolation(() -> validCustomer().with("document_last_five", "789001").insert(jdbc),
                 DataIntegrityViolationException.class, STRING_TOO_LONG, "character(5)");
     }
-
-    // ---------------------------------------------------------------- document_hash (UNIQUE)
 
     @Test
     void rejectsSecondCustomerWithSameDocumentHash() {
@@ -115,9 +94,6 @@ class CustomerTableConstraintsTests {
         assertThatCode(() -> validCustomer().insert(jdbc)).doesNotThrowAnyException();
     }
 
-    // ---------------------------------------------------------------- document_hash (tamanho)
-
-    /** HMAC-SHA256 tem sempre 32 bytes; qualquer outro tamanho é dado corrompido. */
     @Test
     void acceptsDocumentHashWithThirtyTwoBytes() {
         assertThatCode(() -> validCustomer().with("document_hash", randomBytes(HMAC_SHA256_BYTES)).insert(jdbc))
@@ -132,8 +108,6 @@ class CustomerTableConstraintsTests {
                 "customer_document_hash_length_check");
     }
 
-    // ---------------------------------------------------------------- full_name (não vazio)
-
     @ParameterizedTest
     @ValueSource(strings = {"Ana", " Ana Souza ", "\tAna\n"})
     void acceptsFullNameWithContent(String fullName) {
@@ -141,7 +115,6 @@ class CustomerTableConstraintsTests {
                 .doesNotThrowAnyException();
     }
 
-    /** Nome não é normalizado, mas precisa ter ao menos um caractere que não seja whitespace. */
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "     ", "\t", "\n", "\r\n", " \t\n "})
     void rejectsBlankFullName(String fullName) {
@@ -149,17 +122,6 @@ class CustomerTableConstraintsTests {
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_full_name_not_blank_check");
     }
-
-    // ---------------------------------------------------------------- email
-    //
-    // Duas travas com papéis diferentes:
-    //  - customer_email_normalized_check: o banco só aceita email já normalizado
-    //    (minúsculo, sem nenhum whitespace). Quem normaliza é a aplicação.
-    //  - customer_email_lower_key: unicidade sem diferenciar maiúsculas. Com o CHECK de
-    //    pé, todo email gravado já é minúsculo e ela cobre a duplicata exata. Que ela é
-    //    índice sobre lower(email), e não UNIQUE simples, é provado em
-    //    CustomerTableSchemaTests (emailHasUniqueIndexOnLowerEmail e
-    //    emailHasNoPlainUniqueConstraintOrIndex).
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -187,10 +149,7 @@ class CustomerTableConstraintsTests {
                 DuplicateKeyException.class, UNIQUE_VIOLATION, "customer_email_lower_key");
     }
 
-    /**
-     * {@code Ana@x.com} depois de {@code ana@x.com}, com as duas travas de pé: o CHECK
-     * barra primeiro, antes de o índice ser consultado.
-     */
+    /** O CHECK de normalizado barra antes de o índice {@code lower(email)} ser consultado. */
     @Test
     void rejectsSecondCustomerWithSameEmailInDifferentCase() {
         validCustomer().with("email", "ana@x.com").insert(jdbc);
@@ -207,8 +166,6 @@ class CustomerTableConstraintsTests {
         assertThatCode(() -> validCustomer().with("email", "bia@x.com").insert(jdbc))
                 .doesNotThrowAnyException();
     }
-
-    // ---------------------------------------------------------------- NOT NULL
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -229,8 +186,6 @@ class CustomerTableConstraintsTests {
         assertThat(phone).isNull();
     }
 
-    // ---------------------------------------------------------------- timestamps
-
     @Test
     void fillsCreatedAtAndUpdatedAtWithNowWhenOmitted() {
         UUID id = validCustomer().without("created_at").without("updated_at").insert(jdbc);
@@ -238,8 +193,7 @@ class CustomerTableConstraintsTests {
         Map<String, Object> row = jdbc.queryForMap(
                 "SELECT created_at, updated_at, now() AS tx_now FROM customer WHERE id = ?", id);
 
-        // now() é o instante de início da transação; o teste roda numa só transação,
-        // então o default tem que ser exatamente esse valor.
+        // now() é o instante de início da transação; o teste roda numa só transação.
         assertThat(row.get("created_at")).isNotNull().isEqualTo(row.get("tx_now"));
         assertThat(row.get("updated_at")).isNotNull().isEqualTo(row.get("tx_now"));
     }

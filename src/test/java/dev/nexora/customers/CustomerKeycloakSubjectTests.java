@@ -15,14 +15,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Vínculo {@code customer.keycloak_subject}, acrescentado pela V2 (DECISOES.md, "V1 saiu sem
- * keycloak_subject — corrigido na V2" e "Autenticacao: Keycloak"). Tipo e nulidade da coluna
- * estão em {@link CustomerTableSchemaTests}; aqui fica a unicidade.
- *
- * <p>Nullable de propósito: o cadastro nasce antes do usuário no Keycloak, que só é criado
- * depois do KYC aprovado. Vários clientes sem vínculo convivem; dois com o mesmo não.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @Transactional

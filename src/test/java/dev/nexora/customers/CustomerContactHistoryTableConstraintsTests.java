@@ -24,12 +24,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Restrições da tabela {@code customer_contact_history} (V2), exercitadas com INSERT de
- * verdade no Postgres. Trilha de auditoria de troca de email/telefone: sem autor, sem IP
- * ou sem valor novo ela não serve para investigar fraude. Cada caso que deve falhar tem
- * um irmão que deve passar. Cada teste roda numa transação que sofre rollback no fim.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @Transactional
@@ -37,8 +31,6 @@ class CustomerContactHistoryTableConstraintsTests {
 
     @Autowired
     private JdbcTemplate jdbc;
-
-    // ---------------------------------------------------------------- field (CHECK)
 
     @ParameterizedTest
     @ValueSource(strings = {"EMAIL", "PHONE"})
@@ -55,8 +47,6 @@ class CustomerContactHistoryTableConstraintsTests {
                 "customer_contact_history_field_check");
     }
 
-    // ---------------------------------------------------------------- old_value
-
     /** Primeiro registro do campo: não havia valor anterior. */
     @Test
     void acceptsChangeWithoutOldValue() {
@@ -67,8 +57,6 @@ class CustomerContactHistoryTableConstraintsTests {
 
         assertThat(oldValue).isNull();
     }
-
-    // ---------------------------------------------------------------- customer_id (FK)
 
     @Test
     void acceptsChangeOfExistingCustomer() {
@@ -82,8 +70,6 @@ class CustomerContactHistoryTableConstraintsTests {
                 "customer_contact_history_customer_id_fkey");
     }
 
-    // ---------------------------------------------------------------- source_ip (INET)
-
     @ParameterizedTest
     @ValueSource(strings = {"203.0.113.10", "2001:db8::1"})
     void acceptsValidSourceIp(String address) {
@@ -91,15 +77,12 @@ class CustomerContactHistoryTableConstraintsTests {
                 .doesNotThrowAnyException();
     }
 
-    /** A coluna é INET, não TEXT: o próprio tipo recusa o que não é endereço IP. */
     @ParameterizedTest
     @ValueSource(strings = {"999.1.1.1", "not-an-ip", ""})
     void rejectsInvalidSourceIp(String address) {
         assertViolation(() -> validChange().with("source_ip", typedByColumn(address)).insert(jdbc),
                 DataIntegrityViolationException.class, INVALID_TEXT_REPRESENTATION, "type inet");
     }
-
-    // ---------------------------------------------------------------- NOT NULL
 
     @ParameterizedTest
     @ValueSource(strings = {"customer_id", "field", "new_value", "changed_by", "source_ip"})
@@ -108,8 +91,6 @@ class CustomerContactHistoryTableConstraintsTests {
                 DataIntegrityViolationException.class, NOT_NULL_VIOLATION,
                 "column \"" + column + "\"");
     }
-
-    // ---------------------------------------------------------------- changed_at
 
     @Test
     void fillsChangedAtWithNowWhenOmitted() {
@@ -122,9 +103,6 @@ class CustomerContactHistoryTableConstraintsTests {
         assertThat(row.get("changed_at")).isNotNull().isEqualTo(row.get("tx_now"));
     }
 
-    // ---------------------------------------------------------------- append-only
-
-    /** Trilha de auditoria que alguém pode editar não é trilha. */
     @Test
     void rejectsUpdateOfRecordedChange() {
         UUID id = validChange().insert(jdbc);
@@ -144,7 +122,6 @@ class CustomerContactHistoryTableConstraintsTests {
                 "customer_contact_history is append-only");
     }
 
-    /** Irmão dos dois acima: o trigger barra mudança, não o registro de uma nova troca. */
     @Test
     void acceptsNewChangeForFieldAlreadyChanged() {
         UUID customerId = CustomerRows.insertCustomer(jdbc);
@@ -155,11 +132,6 @@ class CustomerContactHistoryTableConstraintsTests {
                 .doesNotThrowAnyException();
     }
 
-    // ---------------------------------------------------------------- apagar o cliente
-
-    /**
-     * Sem {@code ON DELETE CASCADE}: apagar o cliente não pode levar junto a trilha de troca de contato.
-     */
     @Test
     void rejectsDeletingCustomerThatHasContactHistory() {
         UUID customerId = CustomerRows.insertCustomer(jdbc);
@@ -177,8 +149,6 @@ class CustomerContactHistoryTableConstraintsTests {
 
         assertThat(deleted).isEqualTo(1);
     }
-
-    // ---------------------------------------------------------------- apoio
 
     private TableRow validChange() {
         return TableRow.into("customer_contact_history")

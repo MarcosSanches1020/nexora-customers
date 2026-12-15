@@ -24,11 +24,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Restrições da tabela {@code customer_address} (V2), exercitadas com INSERT de verdade no
- * Postgres. Cada caso que deve falhar tem um irmão que deve passar. Cada teste roda numa
- * transação que sofre rollback no fim.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @Transactional
@@ -36,8 +31,6 @@ class CustomerAddressTableConstraintsTests {
 
     @Autowired
     private JdbcTemplate jdbc;
-
-    // ---------------------------------------------------------------- address_type (CHECK)
 
     @ParameterizedTest
     @ValueSource(strings = {"RESIDENTIAL", "BILLING", "COMMERCIAL"})
@@ -53,8 +46,6 @@ class CustomerAddressTableConstraintsTests {
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_address_address_type_check");
     }
-
-    // ---------------------------------------------------------------- um residencial por cliente
 
     @Test
     void rejectsSecondResidentialAddressForTheSameCustomer() {
@@ -94,8 +85,6 @@ class CustomerAddressTableConstraintsTests {
                 .doesNotThrowAnyException();
     }
 
-    // ---------------------------------------------------------------- customer_id (FK)
-
     @Test
     void acceptsAddressOfExistingCustomer() {
         assertThatCode(() -> validAddress().insert(jdbc)).doesNotThrowAnyException();
@@ -108,17 +97,13 @@ class CustomerAddressTableConstraintsTests {
                 "customer_address_customer_id_fkey");
     }
 
-    // ---------------------------------------------------------------- number (texto)
-
-    /** {@code number} é texto porque existe endereço sem número e em quilômetro de rodovia. */
+    /** Texto porque existe endereço sem número e em quilômetro de rodovia. */
     @ParameterizedTest
     @ValueSource(strings = {"s/n", "km 42", "1500"})
     void acceptsNumberThatIsNotAnInteger(String number) {
         assertThatCode(() -> validAddress().with("number", number).insert(jdbc))
                 .doesNotThrowAnyException();
     }
-
-    // ---------------------------------------------------------------- zip_code (8 dígitos)
 
     @Test
     void acceptsZipCodeWithEightDigits() {
@@ -134,14 +119,11 @@ class CustomerAddressTableConstraintsTests {
                 "customer_address_zip_code_check");
     }
 
-    /** A máscara {@code 01310-100} tem 9 caracteres: só dígitos, a aplicação tira o hífen. */
     @Test
     void rejectsMaskedZipCode() {
         assertViolation(() -> validAddress().with("zip_code", "01310-100").insert(jdbc),
                 DataIntegrityViolationException.class, STRING_TOO_LONG, "character varying(8)");
     }
-
-    // ---------------------------------------------------------------- state / country (2 letras)
 
     @ParameterizedTest
     @ValueSource(strings = {"SP", "RJ"})
@@ -184,8 +166,6 @@ class CustomerAddressTableConstraintsTests {
         assertThat(country).isEqualTo("BR");
     }
 
-    // ---------------------------------------------------------------- texto obrigatório não vazio
-
     @ParameterizedTest
     @ValueSource(strings = {"street", "number", "district", "city"})
     void rejectsBlankRequiredText(String column) {
@@ -193,8 +173,6 @@ class CustomerAddressTableConstraintsTests {
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_address_" + column + "_not_blank_check");
     }
-
-    // ---------------------------------------------------------------- NOT NULL
 
     @ParameterizedTest
     @ValueSource(strings = {
@@ -215,8 +193,6 @@ class CustomerAddressTableConstraintsTests {
         assertThat(complement).isNull();
     }
 
-    // ---------------------------------------------------------------- created_at
-
     @Test
     void fillsCreatedAtWithNowWhenOmitted() {
         UUID id = validAddress().without("created_at").insert(jdbc);
@@ -228,11 +204,6 @@ class CustomerAddressTableConstraintsTests {
         assertThat(row.get("created_at")).isNotNull().isEqualTo(row.get("tx_now"));
     }
 
-    // ---------------------------------------------------------------- apagar o cliente
-
-    /**
-     * Sem {@code ON DELETE CASCADE}: apagar o cliente não pode levar junto os endereços em silêncio.
-     */
     @Test
     void rejectsDeletingCustomerThatHasAddress() {
         UUID customerId = CustomerRows.insertCustomer(jdbc);
@@ -250,8 +221,6 @@ class CustomerAddressTableConstraintsTests {
 
         assertThat(deleted).isEqualTo(1);
     }
-
-    // ---------------------------------------------------------------- apoio
 
     /** Tipo padrão BILLING: não esbarra no "um residencial" quando o teste não é sobre isso. */
     private TableRow validAddress() {

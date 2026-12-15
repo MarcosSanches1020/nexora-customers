@@ -11,10 +11,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * Cada migration versionada foi aplicada com sucesso: "{@code flyway migrate} aplica a Vn
- * sem erro", item de DoD de todo card de migration.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class FlywayMigrationHistoryTests {

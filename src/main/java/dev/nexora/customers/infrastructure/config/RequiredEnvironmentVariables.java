@@ -7,25 +7,7 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.ConfigurableEnvironment;
 
-/**
- * Variaveis de ambiente sem as quais o customers nao pode subir.
- *
- * <p>Por que existe: placeholder sem default ({@code ${CUSTOMERS_DB_USER}}) que nao resolve nao
- * quebra o boot; o Spring Boot repassa o texto literal e o erro so aparece la na frente, no
- * Postgres, como {@code password authentication failed for user "${CUSTOMERS_DB_USER}"}.
- *
- * <p>Duas falhas, ambas antes de qualquer bean ser criado:
- * <ul>
- *   <li><b>ausente</b>: declarada como obrigatoria, o proprio Spring confere no inicio do refresh
- *       e lanca {@code MissingRequiredPropertiesException};</li>
- *   <li><b>vazia ou so espacos</b> ({@code CUSTOMERS_DB_USER=}): o Spring a considera resolvida,
- *       entao a conferencia e feita aqui, com {@link BlankEnvironmentVariableException}.</li>
- * </ul>
- * As mensagens para quem roda vem dos FailureAnalyzers deste pacote.
- *
- * <p>Registrado em {@code META-INF/spring.factories}: vale para o {@code main}, para o
- * {@code @SpringBootTest} e para o {@code TestCustomersApplication}.
- */
+/** Placeholder sem default nao quebra o boot: o erro so apareceria no Postgres, com o texto literal como usuario. */
 public class RequiredEnvironmentVariables
         implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
@@ -41,7 +23,6 @@ public class RequiredEnvironmentVariables
         environment.setRequiredProperties(REQUIRED_VARIABLES);
     }
 
-    /** Ausente (null) nao entra aqui: fica com a checagem de obrigatoria do Spring. */
     private static void rejectBlank(ConfigurableEnvironment environment) {
         List<String> blank = Arrays.stream(REQUIRED_VARIABLES)
                 .filter(name -> isDefinedButBlank(environment.getProperty(name)))

@@ -12,10 +12,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import dev.nexora.customers.SchemaCatalog.Column;
 import dev.nexora.customers.SchemaCatalog.ForeignKey;
 
-/**
- * Forma da tabela {@code kyc_analysis} criada pela V2 (card da V2; ARQUITETURA.md,
- * "kyc_analysis"; DECISOES.md, "KYC automatico").
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class KycAnalysisTableSchemaTests {
@@ -54,10 +50,6 @@ class KycAnalysisTableSchemaTests {
                 new ForeignKey("kyc_analysis_customer_id_fkey", "customer_id", "customer", "id"));
     }
 
-    /**
-     * O Postgres não indexa FK sozinho: sem este índice, toda busca por cliente e todo
-     * DELETE/UPDATE em {@code customer} varreria a tabela inteira.
-     */
     @Test
     void customerIdHasAFullIndexForLookupsByCustomer() {
         assertThat(catalog.indexDefinition("kyc_analysis_customer_id_idx")).singleElement()

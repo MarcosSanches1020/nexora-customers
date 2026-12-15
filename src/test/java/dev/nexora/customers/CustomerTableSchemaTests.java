@@ -11,14 +11,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import dev.nexora.customers.SchemaCatalog.Column;
 
-/**
- * Forma da tabela {@code customer} criada pela V1 (card "Criar migration V1 da tabela
- * customer"; DECISOES.md, "Tabela customer: nulidade e email" e "CPF: blind index").
- *
- * <p>Os itens "{@code \d customer} mostra..." do DoD viram asserções sobre o catálogo
- * ({@code information_schema}, {@code pg_index}). Não há entidade JPA nesta etapa, então
- * {@code ddl-auto=validate} não confere nada: quem segura o schema é este teste.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class CustomerTableSchemaTests {
@@ -47,7 +39,6 @@ class CustomerTableSchemaTests {
                 new Column("status", "character varying", 20, false),
                 new Column("created_at", "timestamp with time zone", null, false),
                 new Column("updated_at", "timestamp with time zone", null, false),
-                // V2: vinculo com o Keycloak, nullable ate o usuario existir.
                 new Column("keycloak_subject", "uuid", null, true));
     }
 

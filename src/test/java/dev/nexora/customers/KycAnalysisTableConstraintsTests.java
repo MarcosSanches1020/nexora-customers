@@ -24,11 +24,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Restrições da tabela {@code kyc_analysis} (V2), exercitadas com INSERT de verdade no
- * Postgres. Cada caso que deve falhar tem um irmão que deve passar: prova que a falha vem
- * da regra, não do INSERT. Cada teste roda numa transação que sofre rollback no fim.
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @Transactional
@@ -36,8 +31,6 @@ class KycAnalysisTableConstraintsTests {
 
     @Autowired
     private JdbcTemplate jdbc;
-
-    // ---------------------------------------------------------------- result (CHECK)
 
     @ParameterizedTest
     @ValueSource(strings = {"APPROVED", "REJECTED"})
@@ -53,8 +46,6 @@ class KycAnalysisTableConstraintsTests {
                 DataIntegrityViolationException.class, CHECK_VIOLATION, "kyc_analysis_result_check");
     }
 
-    // ---------------------------------------------------------------- customer_id (FK)
-
     @Test
     void acceptsAnalysisOfExistingCustomer() {
         assertThatCode(() -> validAnalysis().insert(jdbc)).doesNotThrowAnyException();
@@ -67,9 +58,6 @@ class KycAnalysisTableConstraintsTests {
                 "kyc_analysis_customer_id_fkey");
     }
 
-    // ---------------------------------------------------------------- reason (não vazio)
-
-    /** Decisão auditável: o motivo precisa dizer alguma coisa. */
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t", " \n "})
     void rejectsBlankReason(String reason) {
@@ -78,15 +66,11 @@ class KycAnalysisTableConstraintsTests {
                 "kyc_analysis_reason_not_blank_check");
     }
 
-    // ---------------------------------------------------------------- rules_applied (JSONB)
-
     @Test
     void rejectsRulesAppliedThatIsNotJson() {
         assertViolation(() -> validAnalysis().with("rules_applied", typedByColumn("cpf valido")).insert(jdbc),
                 DataIntegrityViolationException.class, INVALID_TEXT_REPRESENTATION, "type json");
     }
-
-    // ---------------------------------------------------------------- NOT NULL
 
     @ParameterizedTest
     @ValueSource(strings = {"customer_id", "result", "reason", "rules_applied"})
@@ -95,8 +79,6 @@ class KycAnalysisTableConstraintsTests {
                 DataIntegrityViolationException.class, NOT_NULL_VIOLATION,
                 "column \"" + column + "\"");
     }
-
-    // ---------------------------------------------------------------- analyzed_at
 
     @Test
     void fillsAnalyzedAtWithNowWhenOmitted() {
@@ -109,9 +91,6 @@ class KycAnalysisTableConstraintsTests {
         assertThat(row.get("analyzed_at")).isNotNull().isEqualTo(row.get("tx_now"));
     }
 
-    // ---------------------------------------------------------------- append-only
-
-    /** A análise já gravada é o "por quê" da decisão: reescrever apaga a explicação. */
     @Test
     void rejectsUpdateOfRecordedAnalysis() {
         UUID id = validAnalysis().insert(jdbc);
@@ -128,7 +107,6 @@ class KycAnalysisTableConstraintsTests {
                 DataIntegrityViolationException.class, RESTRICT_VIOLATION, "kyc_analysis is append-only");
     }
 
-    /** Irmão dos dois acima: o trigger barra mudança, não o registro de uma nova análise. */
     @Test
     void acceptsNewAnalysisForCustomerAlreadyAnalyzed() {
         UUID customerId = CustomerRows.insertCustomer(jdbc);
@@ -138,11 +116,6 @@ class KycAnalysisTableConstraintsTests {
                 .doesNotThrowAnyException();
     }
 
-    // ---------------------------------------------------------------- apagar o cliente
-
-    /**
-     * Sem {@code ON DELETE CASCADE}: apagar o cliente não pode levar junto o motivo do KYC.
-     */
     @Test
     void rejectsDeletingCustomerThatHasAnalysis() {
         UUID customerId = CustomerRows.insertCustomer(jdbc);
@@ -160,8 +133,6 @@ class KycAnalysisTableConstraintsTests {
 
         assertThat(deleted).isEqualTo(1);
     }
-
-    // ---------------------------------------------------------------- apoio
 
     private TableRow validAnalysis() {
         return TableRow.into("kyc_analysis")

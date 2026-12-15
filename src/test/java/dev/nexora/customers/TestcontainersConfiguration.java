@@ -6,13 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/**
- * Postgres de teste. Mesma imagem do docker-compose do hub: o teste roda contra o
- * mesmo banco que a aplicacao usa (DECISOES.md, "Estrategia de teste: Testcontainers").
- *
- * <p>Uma instancia por contexto Spring; o cache de contexto do Spring faz todas as
- * classes de teste com esta configuracao compartilharem o mesmo container.
- */
+/** Mesma imagem do docker-compose do hub: o teste roda contra o banco que a aplicacao usa. */
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
 

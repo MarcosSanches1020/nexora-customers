@@ -3,10 +3,6 @@ package dev.nexora.customers.infrastructure.config;
 import org.springframework.boot.diagnostics.AbstractFailureAnalyzer;
 import org.springframework.boot.diagnostics.FailureAnalysis;
 
-/**
- * Traduz {@link BlankEnvironmentVariableException} no relatorio "APPLICATION FAILED TO START",
- * no mesmo formato de {@link MissingEnvironmentVariableFailureAnalyzer}.
- */
 public class BlankEnvironmentVariableFailureAnalyzer
         extends AbstractFailureAnalyzer<BlankEnvironmentVariableException> {
 

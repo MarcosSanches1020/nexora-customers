@@ -8,21 +8,13 @@ import java.sql.SQLException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.springframework.dao.DataIntegrityViolationException;
 
-/**
- * Confere que um comando SQL falhou pela regra certa. "Deu erro" não basta: ele pode
- * falhar por outro motivo (coluna digitada errado, tipo incompatível) e o teste passaria
- * verde pelo motivo errado.
- */
+/** "Deu erro" não basta: o comando pode falhar por outro motivo (coluna digitada errado) e o teste passar verde. */
 final class ConstraintViolationAssertions {
 
     private ConstraintViolationAssertions() {
     }
 
-    /**
-     * Confere a exceção do Spring, o SQLState e o trecho da mensagem do Postgres que
-     * identifica a regra violada (nome da constraint, da coluna ou do tipo). A mensagem
-     * lida é a do {@link SQLException} de origem, não a do Spring, que também carrega o SQL.
-     */
+    /** Lê a mensagem da {@link SQLException} de origem: a do Spring inclui o SQL, que já contém o nome procurado. */
     static void assertViolation(ThrowingCallable statement,
             Class<? extends DataIntegrityViolationException> springType,
             String sqlState, String identifies) {

@@ -12,10 +12,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import dev.nexora.customers.SchemaCatalog.Column;
 import dev.nexora.customers.SchemaCatalog.ForeignKey;
 
-/**
- * Forma da tabela {@code customer_address} criada pela V2 (card da V2; ARQUITETURA.md,
- * "customer_address"; DECISOES.md, "Tipo de endereco").
- */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class CustomerAddressTableSchemaTests {
@@ -60,11 +56,6 @@ class CustomerAddressTableSchemaTests {
                 new ForeignKey("customer_address_customer_id_fkey", "customer_id", "customer", "id"));
     }
 
-    /**
-     * O comportamento (segundo residencial barrado, segundo BILLING aceito) está nos testes
-     * de constraint. Aqui fica a forma: único, sobre {@code customer_id}, e parcial - sem o
-     * {@code WHERE} ele proibiria o segundo endereço de qualquer tipo.
-     */
     @Test
     void oneResidentialPerCustomerIsAPartialUniqueIndexOnCustomerId() {
         assertThat(catalog.indexDefinition("customer_one_residential_idx")).singleElement()
@@ -74,10 +65,6 @@ class CustomerAddressTableSchemaTests {
                         .contains("WHERE ((address_type)::text = 'RESIDENTIAL'::text)"));
     }
 
-    /**
-     * O Postgres não indexa FK sozinho: sem este índice, toda busca por cliente e todo
-     * DELETE/UPDATE em {@code customer} varreria a tabela inteira.
-     */
     @Test
     void customerIdHasAFullIndexForLookupsByCustomer() {
         assertThat(catalog.indexDefinition("customer_address_customer_id_idx")).singleElement()

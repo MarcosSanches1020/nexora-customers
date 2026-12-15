@@ -7,10 +7,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/**
- * Linha a inserir numa tabela. Remover a coluna do mapa é o "INSERT sem a coluna" do DoD:
- * o Postgres aplica o default ou acusa o NOT NULL, exatamente como faria com a aplicação.
- */
+/** {@code without} omite a coluna do INSERT, para o Postgres aplicar o default ou acusar o NOT NULL. */
 final class TableRow {
 
     private final String table;
@@ -34,7 +31,6 @@ final class TableRow {
         return this;
     }
 
-    /** Insere a linha e devolve a coluna {@code id}, que toda tabela do serviço tem. */
     UUID insert(JdbcTemplate jdbc) {
         String columns = String.join(", ", values.keySet());
         String placeholders = values.keySet().stream().map(column -> "?").collect(Collectors.joining(", "));
