@@ -3,4 +3,5 @@ dev.nexora.customers.infrastructure.config.RequiredEnvironmentVariables
 
 org.springframework.boot.diagnostics.FailureAnalyzer=\
 dev.nexora.customers.infrastructure.config.MissingEnvironmentVariableFailureAnalyzer,\
-dev.nexora.customers.infrastructure.config.BlankEnvironmentVariableFailureAnalyzer
+dev.nexora.customers.infrastructure.config.BlankEnvironmentVariableFailureAnalyzer,\
+dev.nexora.customers.infrastructure.config.InvalidSecretFailureAnalyzer
