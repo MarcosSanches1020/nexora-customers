@@ -7,11 +7,12 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Toda coluna da V1 preenchida: "sem a coluna X" só prova algo se a linha de partida tem X. */
+/** Toda coluna da V1 e da V4 preenchida: "sem a coluna X" só prova algo se a linha de partida tem X. */
 final class CustomerRows {
 
     static final int HMAC_SHA256_BYTES = 32;
     private static final int SAMPLE_CIPHERTEXT_BYTES = 48;
+    private static final long SAMPLE_MONTHLY_INCOME_CENTS = 500_000L;
 
     private CustomerRows() {
     }
@@ -28,7 +29,9 @@ final class CustomerRows {
                 .with("phone", "+5511999990000")
                 .with("status", "PENDING_KYC")
                 .with("created_at", OffsetDateTime.now())
-                .with("updated_at", OffsetDateTime.now());
+                .with("updated_at", OffsetDateTime.now())
+                .with("monthly_income_cents", SAMPLE_MONTHLY_INCOME_CENTS)
+                .with("monthly_income_currency", "BRL");
     }
 
     static UUID insertCustomer(JdbcTemplate jdbc) {
