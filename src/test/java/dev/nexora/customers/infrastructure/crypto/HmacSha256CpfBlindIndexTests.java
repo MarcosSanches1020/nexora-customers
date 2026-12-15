@@ -30,6 +30,13 @@ class HmacSha256CpfBlindIndexTests {
     }
 
     @Test
+    void cpfsSharingTheLastFiveDigitsGiveDifferentHashes() {
+        Cpf sameLastFive = new Cpf("10004824725");
+
+        assertThat(blindIndex.hash(CPF)).isNotEqualTo(blindIndex.hash(sameLastFive));
+    }
+
+    @Test
     void sameCpfWithAnotherPepperGivesAnotherHash() {
         HmacSha256CpfBlindIndex withAnotherPepper = new HmacSha256CpfBlindIndex(TestSecrets.randomKey());
 

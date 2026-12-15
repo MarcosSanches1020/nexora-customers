@@ -34,6 +34,14 @@ class AesGcmCpfCipherTests {
     }
 
     @Test
+    void outputIsIvPlusCiphertextPlusFullLengthTag() {
+        int ivBytes = 12;
+        int tagBytes = 16;
+
+        assertThat(cipher.encrypt(CPF)).hasSize(ivBytes + CPF.digits().length() + tagBytes);
+    }
+
+    @Test
     void ciphertextDoesNotContainTheDigitsInClear() {
         byte[] encrypted = cipher.encrypt(CPF);
 

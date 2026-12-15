@@ -49,13 +49,13 @@ class CpfTests {
                 .hasMessageContaining("11 digitos");
     }
 
-    @Test
-    void rejectionMessageDoesNotExposeTheDocument() {
-        String wrongCheckDigits = "52998224715";
-
-        assertThatThrownBy(() -> new Cpf(wrongCheckDigits))
+    @ParameterizedTest
+    @ValueSource(strings = {"52998224715", "5299822472", "529982247250", "77777777777"})
+    void rejectionMessageDoesNotExposeTheInput(String rejected) {
+        assertThatThrownBy(() -> new Cpf(rejected))
+                .isInstanceOf(InvalidCpfException.class)
                 .message()
-                .doesNotContain(wrongCheckDigits);
+                .doesNotContain(rejected);
     }
 
     @Test
@@ -66,10 +66,10 @@ class CpfTests {
     }
 
     @Test
-    void toStringDoesNotExposeTheDocument() {
+    void toStringShowsOnlyTheMaskedDocument() {
         Cpf cpf = new Cpf(VALID_CPF);
 
-        assertThat(cpf.toString()).doesNotContain(VALID_CPF).doesNotContain("529982");
+        assertThat(cpf.toString()).isEqualTo("***.***.247-25");
     }
 
     @Test
