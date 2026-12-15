@@ -60,7 +60,10 @@ class OutboxTableConstraintsTests {
         int marked = jdbc.update(
                 "UPDATE outbox SET published_at = now() WHERE id = ? AND published_at IS NULL", id);
 
+        Map<String, Object> row = jdbc.queryForMap(
+                "SELECT published_at, now() AS tx_now FROM outbox WHERE id = ?", id);
         assertThat(marked).isEqualTo(1);
+        assertThat(row.get("published_at")).isNotNull().isEqualTo(row.get("tx_now"));
     }
 
     @Test
