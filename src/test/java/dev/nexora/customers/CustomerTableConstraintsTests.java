@@ -1,19 +1,19 @@
 package dev.nexora.customers;
 
+import static dev.nexora.customers.ConstraintViolationAssertions.assertViolation;
+import static dev.nexora.customers.CustomerRows.HMAC_SHA256_BYTES;
+import static dev.nexora.customers.CustomerRows.randomBytes;
+import static dev.nexora.customers.CustomerRows.validCustomer;
+import static dev.nexora.customers.PostgresSqlState.CHECK_VIOLATION;
+import static dev.nexora.customers.PostgresSqlState.NOT_NULL_VIOLATION;
+import static dev.nexora.customers.PostgresSqlState.STRING_TOO_LONG;
+import static dev.nexora.customers.PostgresSqlState.UNIQUE_VIOLATION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
 
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -41,11 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class CustomerTableConstraintsTests {
 
-    private static final String NOT_NULL_VIOLATION = "23502";
-    private static final String UNIQUE_VIOLATION = "23505";
-    private static final String CHECK_VIOLATION = "23514";
-    private static final String STRING_TOO_LONG = "22001";
-
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -54,13 +49,13 @@ class CustomerTableConstraintsTests {
     @ParameterizedTest
     @ValueSource(strings = {"PENDING_KYC", "APPROVED", "REJECTED", "SUSPENDED", "CLOSED"})
     void acceptsEveryLifecycleStatus(String status) {
-        assertThatCode(() -> insert(validCustomer().with("status", status))).doesNotThrowAnyException();
+        assertThatCode(() -> validCustomer().with("status", status).insert(jdbc)).doesNotThrowAnyException();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"FOO", "pending_kyc", ""})
     void rejectsStatusOutsideTheLifecycle(String status) {
-        assertViolation(() -> insert(validCustomer().with("status", status)),
+        assertViolation(() -> validCustomer().with("status", status).insert(jdbc),
                 DataIntegrityViolationException.class, CHECK_VIOLATION, "customer_status_check");
     }
 
@@ -68,7 +63,7 @@ class CustomerTableConstraintsTests {
 
     @Test
     void storesAndReturnsTheFiveLastDigits() {
-        UUID id = insert(validCustomer().with("document_last_five", "78900"));
+        UUID id = validCustomer().with("document_last_five", "78900").insert(jdbc);
 
         String lastFive = jdbc.queryForObject(
                 "SELECT document_last_five FROM customer WHERE id = ?", String.class, id);
@@ -79,7 +74,7 @@ class CustomerTableConstraintsTests {
     @ParameterizedTest
     @ValueSource(strings = {"78900", "00000"})
     void acceptsFiveDigitsInLastFive(String lastFive) {
-        assertThatCode(() -> insert(validCustomer().with("document_last_five", lastFive)))
+        assertThatCode(() -> validCustomer().with("document_last_five", lastFive).insert(jdbc))
                 .doesNotThrowAnyException();
     }
 
@@ -91,14 +86,14 @@ class CustomerTableConstraintsTests {
     @ParameterizedTest
     @ValueSource(strings = {"ab   ", "789"})
     void rejectsLastFiveThatIsNotFiveDigits(String lastFive) {
-        assertViolation(() -> insert(validCustomer().with("document_last_five", lastFive)),
+        assertViolation(() -> validCustomer().with("document_last_five", lastFive).insert(jdbc),
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_document_last_five_check");
     }
 
     @Test
     void rejectsMoreThanFiveCharactersInLastFive() {
-        assertViolation(() -> insert(validCustomer().with("document_last_five", "789001")),
+        assertViolation(() -> validCustomer().with("document_last_five", "789001").insert(jdbc),
                 DataIntegrityViolationException.class, STRING_TOO_LONG, "character(5)");
     }
 
@@ -106,18 +101,18 @@ class CustomerTableConstraintsTests {
 
     @Test
     void rejectsSecondCustomerWithSameDocumentHash() {
-        byte[] hash = randomBytes();
-        insert(validCustomer().with("document_hash", hash));
+        byte[] hash = randomBytes(HMAC_SHA256_BYTES);
+        validCustomer().with("document_hash", hash).insert(jdbc);
 
-        assertViolation(() -> insert(validCustomer().with("document_hash", hash)),
+        assertViolation(() -> validCustomer().with("document_hash", hash).insert(jdbc),
                 DuplicateKeyException.class, UNIQUE_VIOLATION, "customer_document_hash_key");
     }
 
     @Test
     void acceptsSecondCustomerWithDifferentDocumentHash() {
-        insert(validCustomer());
+        validCustomer().insert(jdbc);
 
-        assertThatCode(() -> insert(validCustomer())).doesNotThrowAnyException();
+        assertThatCode(() -> validCustomer().insert(jdbc)).doesNotThrowAnyException();
     }
 
     // ---------------------------------------------------------------- document_hash (tamanho)
@@ -125,14 +120,14 @@ class CustomerTableConstraintsTests {
     /** HMAC-SHA256 tem sempre 32 bytes; qualquer outro tamanho é dado corrompido. */
     @Test
     void acceptsDocumentHashWithThirtyTwoBytes() {
-        assertThatCode(() -> insert(validCustomer().with("document_hash", randomBytes(32))))
+        assertThatCode(() -> validCustomer().with("document_hash", randomBytes(HMAC_SHA256_BYTES)).insert(jdbc))
                 .doesNotThrowAnyException();
     }
 
     @ParameterizedTest
     @ValueSource(ints = {0, 31, 33, 64})
     void rejectsDocumentHashWithOtherLength(int length) {
-        assertViolation(() -> insert(validCustomer().with("document_hash", randomBytes(length))),
+        assertViolation(() -> validCustomer().with("document_hash", randomBytes(length)).insert(jdbc),
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_document_hash_length_check");
     }
@@ -142,7 +137,7 @@ class CustomerTableConstraintsTests {
     @ParameterizedTest
     @ValueSource(strings = {"Ana", " Ana Souza ", "\tAna\n"})
     void acceptsFullNameWithContent(String fullName) {
-        assertThatCode(() -> insert(validCustomer().with("full_name", fullName)))
+        assertThatCode(() -> validCustomer().with("full_name", fullName).insert(jdbc))
                 .doesNotThrowAnyException();
     }
 
@@ -150,7 +145,7 @@ class CustomerTableConstraintsTests {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "     ", "\t", "\n", "\r\n", " \t\n "})
     void rejectsBlankFullName(String fullName) {
-        assertViolation(() -> insert(validCustomer().with("full_name", fullName)),
+        assertViolation(() -> validCustomer().with("full_name", fullName).insert(jdbc),
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_full_name_not_blank_check");
     }
@@ -173,22 +168,22 @@ class CustomerTableConstraintsTests {
             "\tana@x.com", "ana@x.com\t", "\nana@x.com", "ana@x.com\n", "ana@x.com\r\n",
             "ana @x.com", "ana\t@x.com", "ana\n@x.com"})
     void rejectsEmailThatIsNotNormalized(String email) {
-        assertViolation(() -> insert(validCustomer().with("email", email)),
+        assertViolation(() -> validCustomer().with("email", email).insert(jdbc),
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_email_normalized_check");
     }
 
     @Test
     void acceptsNormalizedEmail() {
-        assertThatCode(() -> insert(validCustomer().with("email", "ana@x.com")))
+        assertThatCode(() -> validCustomer().with("email", "ana@x.com").insert(jdbc))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void rejectsSecondCustomerWithSameEmail() {
-        insert(validCustomer().with("email", "ana@x.com"));
+        validCustomer().with("email", "ana@x.com").insert(jdbc);
 
-        assertViolation(() -> insert(validCustomer().with("email", "ana@x.com")),
+        assertViolation(() -> validCustomer().with("email", "ana@x.com").insert(jdbc),
                 DuplicateKeyException.class, UNIQUE_VIOLATION, "customer_email_lower_key");
     }
 
@@ -198,18 +193,18 @@ class CustomerTableConstraintsTests {
      */
     @Test
     void rejectsSecondCustomerWithSameEmailInDifferentCase() {
-        insert(validCustomer().with("email", "ana@x.com"));
+        validCustomer().with("email", "ana@x.com").insert(jdbc);
 
-        assertViolation(() -> insert(validCustomer().with("email", "Ana@x.com")),
+        assertViolation(() -> validCustomer().with("email", "Ana@x.com").insert(jdbc),
                 DataIntegrityViolationException.class, CHECK_VIOLATION,
                 "customer_email_normalized_check");
     }
 
     @Test
     void acceptsSecondCustomerWithDifferentEmail() {
-        insert(validCustomer().with("email", "ana@x.com"));
+        validCustomer().with("email", "ana@x.com").insert(jdbc);
 
-        assertThatCode(() -> insert(validCustomer().with("email", "bia@x.com")))
+        assertThatCode(() -> validCustomer().with("email", "bia@x.com").insert(jdbc))
                 .doesNotThrowAnyException();
     }
 
@@ -220,14 +215,14 @@ class CustomerTableConstraintsTests {
             "email", "full_name", "birth_date", "document_last_five",
             "document_hash", "document_encrypted", "status"})
     void rejectsCustomerWithoutRequiredColumn(String column) {
-        assertViolation(() -> insert(validCustomer().without(column)),
+        assertViolation(() -> validCustomer().without(column).insert(jdbc),
                 DataIntegrityViolationException.class, NOT_NULL_VIOLATION,
                 "column \"" + column + "\"");
     }
 
     @Test
     void acceptsCustomerWithoutPhone() {
-        UUID id = insert(validCustomer().without("phone"));
+        UUID id = validCustomer().without("phone").insert(jdbc);
 
         String phone = jdbc.queryForObject("SELECT phone FROM customer WHERE id = ?", String.class, id);
 
@@ -238,7 +233,7 @@ class CustomerTableConstraintsTests {
 
     @Test
     void fillsCreatedAtAndUpdatedAtWithNowWhenOmitted() {
-        UUID id = insert(validCustomer().without("created_at").without("updated_at"));
+        UUID id = validCustomer().without("created_at").without("updated_at").insert(jdbc);
 
         Map<String, Object> row = jdbc.queryForMap(
                 "SELECT created_at, updated_at, now() AS tx_now FROM customer WHERE id = ?", id);
@@ -247,83 +242,5 @@ class CustomerTableConstraintsTests {
         // então o default tem que ser exatamente esse valor.
         assertThat(row.get("created_at")).isNotNull().isEqualTo(row.get("tx_now"));
         assertThat(row.get("updated_at")).isNotNull().isEqualTo(row.get("tx_now"));
-    }
-
-    // ---------------------------------------------------------------- apoio
-
-    private static NewCustomer validCustomer() {
-        return new NewCustomer()
-                .with("id", UUID.randomUUID())
-                .with("document_hash", randomBytes())
-                .with("document_encrypted", randomBytes())
-                .with("document_last_five", "78900")
-                .with("full_name", "Ana Souza")
-                .with("birth_date", LocalDate.of(1990, 5, 17))
-                .with("email", "ana+" + UUID.randomUUID() + "@x.com")
-                .with("phone", "+5511999990000")
-                .with("status", "PENDING_KYC")
-                .with("created_at", OffsetDateTime.now())
-                .with("updated_at", OffsetDateTime.now());
-    }
-
-    private UUID insert(NewCustomer customer) {
-        Map<String, Object> values = customer.values;
-        String columns = String.join(", ", values.keySet());
-        String placeholders = values.keySet().stream().map(c -> "?").collect(Collectors.joining(", "));
-        jdbc.update("INSERT INTO customer (" + columns + ") VALUES (" + placeholders + ")",
-                values.values().toArray());
-        return (UUID) values.get("id");
-    }
-
-    /**
-     * Confere a exceção do Spring, o SQLState e o trecho da mensagem do Postgres que
-     * identifica a regra violada (nome da constraint ou da coluna). A mensagem lida é a
-     * do {@link SQLException} de origem, não a do Spring, que também carrega o SQL.
-     */
-    private static void assertViolation(ThrowingCallable insert,
-            Class<? extends DataIntegrityViolationException> springType,
-            String sqlState, String identifies) {
-        assertThatThrownBy(insert)
-                .isInstanceOf(springType)
-                .satisfies(e -> {
-                    SQLException cause = sqlExceptionIn(e);
-                    assertThat(cause.getSQLState()).isEqualTo(sqlState);
-                    assertThat(cause.getMessage()).contains(identifies);
-                });
-    }
-
-    private static SQLException sqlExceptionIn(Throwable error) {
-        for (Throwable t = error; t != null; t = t.getCause()) {
-            if (t instanceof SQLException sql) {
-                return sql;
-            }
-        }
-        throw new AssertionError("nenhuma SQLException na cadeia de " + error, error);
-    }
-
-    /** 32 bytes: o tamanho de um HMAC-SHA256, exigido em {@code document_hash}. */
-    private static byte[] randomBytes() {
-        return randomBytes(32);
-    }
-
-    private static byte[] randomBytes(int length) {
-        byte[] bytes = new byte[length];
-        ThreadLocalRandom.current().nextBytes(bytes);
-        return bytes;
-    }
-
-    /** Linha a inserir; remover a coluna do mapa é o "INSERT sem a coluna" do DoD. */
-    private static final class NewCustomer {
-        private final Map<String, Object> values = new LinkedHashMap<>();
-
-        NewCustomer with(String column, Object value) {
-            values.put(column, value);
-            return this;
-        }
-
-        NewCustomer without(String column) {
-            values.remove(column);
-            return this;
-        }
     }
 }
