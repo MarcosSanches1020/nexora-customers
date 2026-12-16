@@ -20,6 +20,8 @@ class FlywayMigrationHistoryTests {
     /** Banco descartável não acusa migration editada: o checksum fixado aqui acusa. */
     private static final int V1_CHECKSUM = 1266947724;
     private static final int V2_CHECKSUM = 127502282;
+    private static final int V3_CHECKSUM = -440364364;
+    private static final int V4_CHECKSUM = -1311250517;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -44,6 +46,16 @@ class FlywayMigrationHistoryTests {
     @Test
     void appliedV2IsNotRewritten() {
         assertThat(checksumOf("2")).isEqualTo(V2_CHECKSUM);
+    }
+
+    @Test
+    void appliedV3IsNotRewritten() {
+        assertThat(checksumOf("3")).isEqualTo(V3_CHECKSUM);
+    }
+
+    @Test
+    void appliedV4IsNotRewritten() {
+        assertThat(checksumOf("4")).isEqualTo(V4_CHECKSUM);
     }
 
     private List<Map<String, Object>> historyOf(String version) {

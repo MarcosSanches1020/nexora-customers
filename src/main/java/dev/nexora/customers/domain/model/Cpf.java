@@ -11,7 +11,6 @@ public final class Cpf {
     private static final int LAST_FIVE_START = 6;
     private static final int MODULUS = 11;
     private static final int REMAINDER_BELOW_WHICH_CHECK_DIGIT_IS_ZERO = 2;
-    private static final String MASKED_PREFIX = "***.***.";
 
     private final String digits;
 
@@ -75,8 +74,6 @@ public final class Cpf {
     /** Mascarado: um Cpf em log ou mensagem de erro nao pode vazar o documento. */
     @Override
     public String toString() {
-        String checkDigits = digits.substring(BASE_DIGITS);
-        String visibleBase = digits.substring(LAST_FIVE_START, BASE_DIGITS);
-        return MASKED_PREFIX + visibleBase + "-" + checkDigits;
+        return MaskedCpf.of(this).value();
     }
 }
